@@ -36,12 +36,13 @@ export function isOpenJoinedGroup(group: any, owner: string): boolean {
   const own = ownParticipant(group, owner);
   if (!own || truth(own.left) || truth(own.removed) || own.membership === 'left') return false;
 
-  // These flags mean that only group admins can publish. Keep the group only
-  // when the connected account is actually an admin; unknown roles fail closed.
-  const adminOnly = ['announce', 'restrict', 'restrictSend'].some(k => truth(group[k]));
+  // WhatsApp "restrict" controls who may edit group info, not who may publish.
+  // "announce" is the admin-only message mode; restrictSend is an explicit
+  // send restriction when supplied by the upstream provider.
+  const adminOnly = truth(group.announce) || truth(group.restrictSend);
   if (adminOnly && !participantCanSend(own)) return false;
 
-  // Explicit negative capability flags always win, even if cached role data says admin.
+  // Explicit negative capability flags always win, including for admins.
   if (group.canSend === false || group.sendMessages === false) return false;
   return true;
 }
