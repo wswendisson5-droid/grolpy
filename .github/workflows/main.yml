@@ -69,7 +69,7 @@ jobs:
               except Exception:
                   pass
           if len(matches) != 1:
-              print('Diretorios examinados:', scan)
+              print('Diretorios examinados:', candidates)
               print('Raizes candidatas:', matches)
               raise SystemExit('Nao foi possivel identificar uma unica raiz publica do subdominio; deploy interrompido sem alterar arquivos.')
           relative = matches[0]
