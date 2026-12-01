@@ -24,19 +24,79 @@ jobs:
       - name: Compilar Grolpy
         run: npm run build
 
+      - name: Localizar a pasta real do subdominio na hospedagem
+        id: locate
+        env:
+          FTP_SERVER: ${{ secrets.FTP_SERVER }}
+          FTP_USERNAME: ${{ secrets.FTP_USERNAME }}
+          FTP_PASSWORD: ${{ secrets.FTP_PASSWORD }}
+        run: |
+          python3 - <<'PYFTP'
+          import ftplib, io, os, posixpath
+          ftp = ftplib.FTP_TLS(FTP_SERVER := os.environ['FTP_SERVER'], timeout=25)
+          ftp.login(os.environ['FTP_USERNAME'], os.environ['FTP_PASSWORD'])
+          ftp.prot_p()
+          home = ftp.pwd()
+          def entries(path):
+              try:
+                  ftp.cwd(path)
+                  return [x.rstrip('/').split('/')[-1] for x in ftp.nlst()]
+              except Exception:
+                  return []
+          root_entries = entries('.')
+          scan = ['.']
+          for name in root_entries:
+              if name in ('.', '..'):
+                  continue
+              if entries(name):
+                  scan.append(name)
+                  for child in entries(name):
+                      candidate = posixpath.join(name, child)
+                      if entries(candidate):
+                          scan.append(candidate)
+          matches = []
+          for path in dict.fromkeys(scan):
+              names = entries(path)
+              if 'index.html' not in names or 'landing' not in names:
+                  continue
+              try:
+                  ftp.cwd(path)
+                  data = io.BytesIO()
+                  ftp.retrbinary('RETR index.html', data.write)
+                  html = data.getvalue()
+                  if b'/landing/styles.css' in html and b'Grooply' in html:
+                      matches.append(path)
+              except Exception:
+                  pass
+          if len(matches) != 1:
+              print('Diretorios examinados:', scan)
+              print('Raizes candidatas:', matches)
+              raise SystemExit('Nao foi possivel identificar uma unica raiz publica do subdominio; deploy interrompido sem alterar arquivos.')
+          relative = matches[0]
+          app_root = home if relative == '.' else posixpath.normpath(posixpath.join(home, relative))
+          server_dir = './' if relative == '.' else './' + relative.strip('/') + '/'
+          print('Raiz FTP:', home)
+          print('Pasta publica confirmada:', relative)
+          print('PassengerAppRoot:', app_root)
+          with open(os.environ['GITHUB_OUTPUT'], 'a') as out:
+              out.write('app_root=' + app_root + '\\n')
+              out.write('server_dir=' + server_dir + '\\n')
+          ftp.quit()
+          PYFTP
+
       - name: Preparar arquivos de producao
+        env:
+          APP_ROOT: ${{ steps.locate.outputs.app_root }}
         run: |
           rm -rf deploy
           mkdir -p deploy
 
-          printf "import './dist/server.cjs';\n" > deploy/server.js
+          printf "import './dist/server.cjs';\\n" > deploy/server.js
           cp package.json deploy/package.json
           cp package-lock.json deploy/package-lock.json
 
-          # A hospedagem continua na conta cPanel Minha Bag.
-          # O dominio de producao do Grolpy e o subdominio da Bag Studio.
-          printf '%s\n' \
-            'PassengerAppRoot /home3/minhabagg/grolpy.baggstudio.online' \
+          printf '%s\\n' \
+            "PassengerAppRoot $APP_ROOT" \
             'PassengerBaseURI /' \
             'PassengerAppType node' \
             'PassengerStartupFile server.js' \
@@ -61,7 +121,17 @@ jobs:
           mkdir -p deploy/tmp
           date -u +"%Y-%m-%dT%H:%M:%SZ" > deploy/tmp/restart.txt
 
-      - name: Enviar para pasta do subdominio Bag Studio
+          python3 - <<'PYASSET'
+          import re, os
+          html = open('dist/index.html', encoding='utf-8').read()
+          match = re.search(r'(?:src|href)="([^"]+\\.(?:js|css))"', html)
+          if not match:
+              raise SystemExit('Bundle compilado nao encontrado')
+          with open(os.environ['GITHUB_OUTPUT'], 'a') as out:
+              out.write('asset=' + match.group(1) + '\\n')
+          PYASSET
+
+      - name: Enviar para a pasta publica confirmada do subdominio
         uses: SamKirkland/FTP-Deploy-Action@v4.3.6
         with:
           server: ${{ secrets.FTP_SERVER }}
@@ -70,23 +140,29 @@ jobs:
           protocol: ftps
           port: 21
           local-dir: ./deploy/
-          server-dir: ./grolpy.baggstudio.online/
+          server-dir: ${{ steps.locate.outputs.server_dir }}
           dangerous-clean-slate: false
 
-      - name: Verificar Grolpy no dominio Bag Studio
+      - name: Confirmar versao publicada no dominio Bag Studio
+        env:
+          EXPECTED_ASSET: ${{ steps.prepare.outputs.asset }}
         run: |
           python3 - <<'PYVERIFY'
-          import time, urllib.request, urllib.error
+          import os, time, urllib.request
           base = 'https://grolpy.baggstudio.online'
+          expected = os.environ['EXPECTED_ASSET']
           for attempt in range(12):
               try:
-                  with urllib.request.urlopen(base + '/entrar', timeout=20) as response:
-                      if response.status == 200:
-                          print('Grolpy respondeu no subdominio Bag Studio.')
-                          break
+                  request = urllib.request.Request(base + '/', headers={'Cache-Control': 'no-cache'})
+                  with urllib.request.urlopen(request, timeout=20) as response:
+                      html = response.read().decode('utf-8', 'replace')
+                  if expected in html:
+                      print('Versao compilada confirmada no dominio Bag Studio:', expected)
+                      break
+                  print('Aguardando atualizacao do HTML publico...')
               except Exception as error:
                   print('Aguardando reinicio:', type(error).__name__)
               time.sleep(10)
           else:
-              raise SystemExit('Nao foi possivel confirmar resposta do Grolpy em producao')
+              raise SystemExit('O dominio ainda nao esta servindo o bundle publicado; verificar document root/Passenger.')
           PYVERIFY
