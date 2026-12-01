@@ -19,58 +19,49 @@ jobs:
           node-version: '22'
 
       - name: Instalar dependencias
-        run: npm install
+        run: npm ci
 
       - name: Compilar Grolpy
         run: npm run build
-
 
       - name: Preparar arquivos de producao
         run: |
           rm -rf deploy
           mkdir -p deploy
 
-          # O projeto usa ESM; o bootstrap importa o backend compilado em CommonJS.
-          printf "import './dist/server.cjs';\n" > deploy/server.js
+          printf "import './dist/server.cjs';\\n" > deploy/server.js
           cp package.json deploy/package.json
-          if [ -f package-lock.json ]; then cp package-lock.json deploy/package-lock.json; fi
+          cp package-lock.json deploy/package-lock.json
 
-          # Configuracao suportada pelo CloudLinux Node.js Selector + LiteSpeed.
-          # Nao inclui segredos e nao toca no .env persistente do servidor.
-          printf '%s\n' \
-            'PassengerAppRoot /home3/minhabagg/grolpy.minhabagg.com.br' \
-            'PassengerBaseURI /' \
-            'PassengerAppType node' \
-            'PassengerStartupFile server.js' \
-            'PassengerAppEnv production' \
-            'PassengerNodejs /home3/minhabagg/nodevenv/grolpy.minhabagg.com.br/22/bin/node' \
-            'SetEnv LSNODE_CONSOLE_LOG stderr.log' \
+          # A hospedagem continua na conta cPanel Minha Bag.
+          # O dominio de producao do Grolpy e o subdominio da Bag Studio.
+          printf '%s\\n' \\
+            'PassengerAppRoot /home3/minhabagg/grolpy.baggstudio.online' \\
+            'PassengerBaseURI /' \\
+            'PassengerAppType node' \\
+            'PassengerStartupFile server.js' \\
+            'PassengerAppEnv production' \\
+            'PassengerNodejs /home3/minhabagg/nodevenv/grolpy.baggstudio.online/22/bin/node' \\
+            'SetEnv LSNODE_CONSOLE_LOG stderr.log' \\
             'Options -MultiViews' > deploy/.htaccess
 
-          # Backend compilado + copia do frontend para o fallback SPA do Express
           cp -r dist deploy/dist
           mkdir -p deploy/uploads
           cp uploads/tabela-planos-groply.png deploy/uploads/tabela-planos-groply.png
 
-          # O Passenger usa o ambiente Node Selector do cPanel. Instala somente
-          # o driver MySQL dentro do pacote de deploy, sem alterar o .env.
           mkdir -p deploy/node_modules
           cp -r node_modules/mysql2 deploy/node_modules/mysql2
           for pkg in denque generate-function is-property lru.min named-placeholders seq-queue sqlstring; do
             if [ -d "node_modules/$pkg" ]; then cp -r "node_modules/$pkg" deploy/node_modules/; fi
           done
 
-          # O Apache/cPanel pode servir arquivos fisicos na raiz antes do Passenger.
-          # Publicamos tambem o frontend Vite compilado na raiz para evitar que
-          # um index.html-fonte antigo carregue /src/main.tsx em producao.
           cp dist/index.html deploy/index.html
           if [ -d dist/assets ]; then cp -r dist/assets deploy/assets; fi
 
-          # Reinicia o Passenger apos cada deploy para carregar o backend novo.
           mkdir -p deploy/tmp
           date -u +"%Y-%m-%dT%H:%M:%SZ" > deploy/tmp/restart.txt
 
-      - name: Enviar para hospedagem
+      - name: Enviar para pasta do subdominio Bag Studio
         uses: SamKirkland/FTP-Deploy-Action@v4.3.6
         with:
           server: ${{ secrets.FTP_SERVER }}
@@ -79,23 +70,23 @@ jobs:
           protocol: ftps
           port: 21
           local-dir: ./deploy/
-          server-dir: ./
+          server-dir: ./grolpy.baggstudio.online/
           dangerous-clean-slate: false
 
-      - name: Verificar backend e limpeza solicitada
+      - name: Verificar Grolpy no dominio Bag Studio
         run: |
           python3 - <<'PYVERIFY'
-          import json, time, urllib.request
+          import time, urllib.request, urllib.error
+          base = 'https://grolpy.baggstudio.online'
           for attempt in range(12):
               try:
-                  with urllib.request.urlopen('https://grolpy.minhabagg.com.br/api/maintenance/status', timeout=20) as response:
-                      status = json.load(response)
-                  if status.get('release') == 'groply-20261007-session-v3' and status.get('resetCompleted'):
-                      print('Backend atualizado; limpeza unica confirmada no MySQL.')
-                      break
+                  with urllib.request.urlopen(base + '/entrar', timeout=20) as response:
+                      if response.status == 200:
+                          print('Grolpy respondeu no subdominio Bag Studio.')
+                          break
               except Exception as error:
                   print('Aguardando reinicio:', type(error).__name__)
               time.sleep(10)
           else:
-              raise SystemExit('Nao foi possivel confirmar backend/limpeza em producao')
+              raise SystemExit('Nao foi possivel confirmar resposta do Grolpy em producao')
           PYVERIFY
