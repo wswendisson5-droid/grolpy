@@ -29,13 +29,13 @@ jobs:
           rm -rf deploy
           mkdir -p deploy
 
-          printf "import './dist/server.cjs';\\n" > deploy/server.js
+          printf "import './dist/server.cjs';\n" > deploy/server.js
           cp package.json deploy/package.json
           cp package-lock.json deploy/package-lock.json
 
           # A hospedagem continua na conta cPanel Minha Bag.
           # O dominio de producao do Grolpy e o subdominio da Bag Studio.
-          printf '%s\\n' \\
+          printf '%s\n' \\
             'PassengerAppRoot /home3/minhabagg/grolpy.baggstudio.online' \\
             'PassengerBaseURI /' \\
             'PassengerAppType node' \\
