@@ -35,14 +35,14 @@ jobs:
 
           # A hospedagem continua na conta cPanel Minha Bag.
           # O dominio de producao do Grolpy e o subdominio da Bag Studio.
-          printf '%s\n' \\
-            'PassengerAppRoot /home3/minhabagg/grolpy.baggstudio.online' \\
-            'PassengerBaseURI /' \\
-            'PassengerAppType node' \\
-            'PassengerStartupFile server.js' \\
-            'PassengerAppEnv production' \\
-            'PassengerNodejs /home3/minhabagg/nodevenv/grolpy.baggstudio.online/22/bin/node' \\
-            'SetEnv LSNODE_CONSOLE_LOG stderr.log' \\
+          printf '%s\n' \
+            'PassengerAppRoot /home3/minhabagg/grolpy.baggstudio.online' \
+            'PassengerBaseURI /' \
+            'PassengerAppType node' \
+            'PassengerStartupFile server.js' \
+            'PassengerAppEnv production' \
+            'PassengerNodejs /home3/minhabagg/nodevenv/grolpy.baggstudio.online/22/bin/node' \
+            'SetEnv LSNODE_CONSOLE_LOG stderr.log' \
             'Options -MultiViews' > deploy/.htaccess
 
           cp -r dist deploy/dist
