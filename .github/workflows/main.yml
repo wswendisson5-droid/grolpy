@@ -44,25 +44,23 @@ jobs:
                   return [x.rstrip('/').split('/')[-1] for x in ftp.nlst()]
               except Exception:
                   return []
-          root_entries = entries('.')
-          scan = ['.']
-          for name in root_entries:
-              if name in ('.', '..'):
-                  continue
-              if entries(name):
-                  scan.append(name)
-                  for child in entries(name):
-                      candidate = posixpath.join(name, child)
-                      if entries(candidate):
-                          scan.append(candidate)
+          candidates = [
+              '.', 'public_html', 'grolpy.baggstudio.online',
+              'public_html/grolpy.baggstudio.online',
+              'domains/grolpy.baggstudio.online',
+              'domains/grolpy.baggstudio.online/public_html',
+              'grolpy.minhabagg.com.br',
+              'public_html/grolpy.minhabagg.com.br'
+          ]
           matches = []
-          for path in dict.fromkeys(scan):
+          for path in candidates:
               names = entries(path)
               if 'index.html' not in names or 'landing' not in names:
                   continue
               try:
                   ftp.cwd(home)
-                  ftp.cwd(path)
+                  if path != '.':
+                      ftp.cwd(path)
                   data = io.BytesIO()
                   ftp.retrbinary('RETR index.html', data.write)
                   html = data.getvalue()
