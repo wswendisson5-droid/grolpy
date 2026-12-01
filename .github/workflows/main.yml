@@ -60,6 +60,7 @@ jobs:
               if 'index.html' not in names or 'landing' not in names:
                   continue
               try:
+                  ftp.cwd(home)
                   ftp.cwd(path)
                   data = io.BytesIO()
                   ftp.retrbinary('RETR index.html', data.write)
@@ -73,7 +74,8 @@ jobs:
               print('Raizes candidatas:', matches)
               raise SystemExit('Nao foi possivel identificar uma unica raiz publica do subdominio; deploy interrompido sem alterar arquivos.')
           relative = matches[0]
-          app_root = home if relative == '.' else posixpath.normpath(posixpath.join(home, relative))
+          account_root = '/home3/minhabagg' if home == '/' else home
+          app_root = account_root if relative == '.' else posixpath.normpath(posixpath.join(account_root, relative))
           server_dir = './' if relative == '.' else './' + relative.strip('/') + '/'
           print('Raiz FTP:', home)
           print('Pasta publica confirmada:', relative)
@@ -85,6 +87,7 @@ jobs:
           PYFTP
 
       - name: Preparar arquivos de producao
+        id: prepare
         env:
           APP_ROOT: ${{ steps.locate.outputs.app_root }}
         run: |
