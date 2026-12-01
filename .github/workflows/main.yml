@@ -52,9 +52,12 @@ jobs:
               'grolpy.minhabagg.com.br',
               'public_html/grolpy.minhabagg.com.br'
           ]
+          print('FTP PWD:', home)
+          print('FTP ROOT ITEMS:', entries('.'))
           matches = []
           for path in candidates:
               names = entries(path)
+              print('FTP PATH:', path, 'ITEMS:', names[:40])
               if 'index.html' not in names or 'landing' not in names:
                   continue
               try:
