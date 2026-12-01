@@ -5,14 +5,16 @@ const group={id:'123@g.us',participants:[{id:own}]};
 assert.equal(isOpenJoinedGroup(group,own),true);
 for(const flags of [{isCommunity:true},{isCommunityAnnounce:true},{announce:true},{announce:'true'},{left:true},{participants:[{id:'other@s.whatsapp.net'}]},{participants:[]}]) assert.equal(isOpenJoinedGroup({...group,...flags},own),false);
 assert.equal(isOpenJoinedGroup({...group,participants:[{id:'123@lid',phoneNumber:own}]},own),true);
-// Restricted groups are excluded for ordinary members, but remain eligible for admins.
-assert.equal(isOpenJoinedGroup({...group,restrict:true},own),false);
+// "restrict" only limits who can edit group info; it must not hide a writable group.
+assert.equal(isOpenJoinedGroup({...group,restrict:true},own),true);
+// Announcement mode is admin-only for messages.
 assert.equal(isOpenJoinedGroup({...group,announce:true},own),false);
-assert.equal(isOpenJoinedGroup({...group,restrict:true,participants:[{id:own,admin:'admin'}]},own),true);
+assert.equal(isOpenJoinedGroup({...group,announce:true,participants:[{id:own,admin:'admin'}]},own),true);
 assert.equal(isOpenJoinedGroup({...group,announce:true,participants:[{id:own,isAdmin:true}]},own),true);
-assert.equal(isOpenJoinedGroup({...group,restrict:true,participants:[{id:own,admin:null}]},own),false);
+assert.equal(isOpenJoinedGroup({...group,announce:true,participants:[{id:own,admin:null}]},own),false);
+assert.equal(isOpenJoinedGroup({...group,restrictSend:true},own),false);
 // Explicit no-send capability always wins, including for admins.
-assert.equal(isOpenJoinedGroup({...group,restrict:true,canSend:false,participants:[{id:own,admin:'admin'}]},own),false);
+assert.equal(isOpenJoinedGroup({...group,canSend:false,participants:[{id:own,admin:'admin'}]},own),false);
 assert.equal(isOpenJoinedGroup({...group,sendMessages:false,participants:[{id:own,admin:'admin'}]},own),false);
 assert.equal(isOpenJoinedGroup({...group,canSend:false},own),false);
 assert.equal(isOpenJoinedGroup({...group,sendMessages:false},own),false);
