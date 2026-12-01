@@ -39,6 +39,7 @@ jobs:
           home = ftp.pwd()
           def entries(path):
               try:
+                  ftp.cwd(home)
                   ftp.cwd(path)
                   return [x.rstrip('/').split('/')[-1] for x in ftp.nlst()]
               except Exception:
