@@ -50,10 +50,19 @@ jobs:
               'domains/grolpy.baggstudio.online',
               'domains/grolpy.baggstudio.online/public_html',
               'grolpy.minhabagg.com.br',
-              'public_html/grolpy.minhabagg.com.br'
+              'public_html/grolpy.minhabagg.com.br', '..', '../grolpy.baggstudio.online',
+              '../../grolpy.baggstudio.online', '/grolpy.baggstudio.online',
+              '/home3/minhabagg/grolpy.baggstudio.online'
           ]
           print('FTP PWD:', home)
           print('FTP ROOT ITEMS:', entries('.'))
+          print('FTP PARENT ITEMS:', entries('..'))
+          print('FTP PARENT PWD CHECK:', end=' ')
+          try:
+              ftp.cwd('..')
+              print(ftp.pwd())
+          except Exception as error:
+              print(type(error).__name__)
           matches = []
           for path in candidates:
               names = entries(path)
