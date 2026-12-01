@@ -56,6 +56,16 @@ jobs:
           ]
           print('FTP PWD:', home)
           print('FTP ROOT ITEMS:', entries('.'))
+          try:
+              ftp.cwd(home)
+              data = io.BytesIO()
+              ftp.retrbinary('RETR index.html', data.write)
+              print('FTP INDEX PREFIX:', data.getvalue()[:350])
+              data = io.BytesIO()
+              ftp.retrbinary('RETR .htaccess', data.write)
+              print('FTP HTACCESS PREFIX:', data.getvalue()[:500])
+          except Exception as error:
+              print('FTP ROOT READ ERROR:', type(error).__name__)
           print('FTP PARENT ITEMS:', entries('..'))
           print('FTP PARENT PWD CHECK:', end=' ')
           try:
