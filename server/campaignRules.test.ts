@@ -5,6 +5,19 @@ const group={id:'123@g.us',participants:[{id:own}]};
 assert.equal(isOpenJoinedGroup(group,own),true);
 for(const flags of [{isCommunity:true},{isCommunityAnnounce:true},{announce:true},{announce:'true'},{left:true},{participants:[{id:'other@s.whatsapp.net'}]},{participants:[]}]) assert.equal(isOpenJoinedGroup({...group,...flags},own),false);
 assert.equal(isOpenJoinedGroup({...group,participants:[{id:'123@lid',phoneNumber:own}]},own),true);
+// "restrict" only limits who can edit group info; it must not hide a writable group.
+assert.equal(isOpenJoinedGroup({...group,restrict:true},own),true);
+// Announcement mode is admin-only for messages.
+assert.equal(isOpenJoinedGroup({...group,announce:true},own),false);
+assert.equal(isOpenJoinedGroup({...group,announce:true,participants:[{id:own,admin:'admin'}]},own),true);
+assert.equal(isOpenJoinedGroup({...group,announce:true,participants:[{id:own,isAdmin:true}]},own),true);
+assert.equal(isOpenJoinedGroup({...group,announce:true,participants:[{id:own,admin:null}]},own),false);
+assert.equal(isOpenJoinedGroup({...group,restrictSend:true},own),false);
+// Explicit no-send capability always wins, including for admins.
+assert.equal(isOpenJoinedGroup({...group,canSend:false,participants:[{id:own,admin:'admin'}]},own),false);
+assert.equal(isOpenJoinedGroup({...group,sendMessages:false,participants:[{id:own,admin:'admin'}]},own),false);
+assert.equal(isOpenJoinedGroup({...group,canSend:false},own),false);
+assert.equal(isOpenJoinedGroup({...group,sendMessages:false},own),false);
 const camp={scheduleDays:'Seg, Ter',scheduleTimes:['09:00','18:00'],createdAt:'2026-10-01T12:00:00Z'};
 assert.equal(nextRecurringSlot(camp,'2026-10-05','18:30','Seg'),'2026-10-05_09:00');
 assert.equal(nextRecurringSlot({...camp,completedSlots:['2026-10-05_09:00']},'2026-10-05','18:30','Seg'),'2026-10-05_18:00');
@@ -20,7 +33,7 @@ for (const [date,day] of [['2026-10-11','Dom'],['2026-10-12','Seg'],['2026-10-13
   assert.equal(nextRecurringSlot({...daily,completedSlots:[`${date}_09:00`]},date,'21:00',day),`${date}_21:00`);
   assert.equal(nextRecurringSlot({...daily,completedSlots:[`${date}_09:00`,`${date}_21:00`]},date,'23:00',day),undefined);
 }
-console.log('Campaign recurrence and membership checks passed.');
+console.log('Campaign recurrence, membership and send-permission checks passed.');
 for (const date of ['2026-10-10','2026-10-11']) {
   const scheduled={scheduleDate:date,scheduleTime:'09:00',status:'agendada',executed:false};
   assert.equal(isScheduledDue(scheduled,'2026-10-07','23:00'),false);
